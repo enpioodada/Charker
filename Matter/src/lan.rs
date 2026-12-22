@@ -37,13 +37,29 @@ pub fn udp_bind(addr: SocketAddr) -> io::Result<UdpSocket> {
 /// The mDNS socket on `[::]:5353`, in the mDNS groups on `lan` and sending
 /// through it.
 pub fn mdns_socket(lan: &Lan) -> io::Result<UdpSocket> {
-    let socket = dual_stack(MDNS_PORT, true)?;
-    socket.join_multicast_v4(&MDNS_IPV4_BROADCAST_ADDR, &lan.ipv4)?;
+    // Windows mDNS: use an IPv4-only socket.
+    let socket = Socket::new(
+        Domain::IPV4,
+        Type::DGRAM,
+        Some(Protocol::UDP),
+    )?;
+
+    socket.set_reuse_address(true)?;
+
+    socket.bind(
+        &SocketAddr::from((
+            Ipv4Addr::UNSPECIFIED,
+            MDNS_PORT,
+        )).into()
+    )?;
+
+    socket.join_multicast_v4(
+        &MDNS_IPV4_BROADCAST_ADDR,
+        &lan.ipv4,
+    )?;
+
     socket.set_multicast_if_v4(&lan.ipv4)?;
-    if !lan.ipv6.is_empty() {
-        socket.join_multicast_v6(&MDNS_IPV6_BROADCAST_ADDR, lan.index)?;
-        socket.set_multicast_if_v6(lan.index)?;
-    }
+
     Ok(socket.into())
 }
 
