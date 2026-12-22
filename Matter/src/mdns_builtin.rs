@@ -78,15 +78,16 @@ async fn advertise<C: Crypto>(
     );
     up();
     let host = Host {
-        hostname: serial,
-        ip: lan.ipv4.octets().into(),
-        ipv6: &lan
-            .ipv6
-            .iter()
-            .map(|ip| ip.octets().into())
-            .collect::<Vec<_>>(),
-    };
-    let ipv6_interface = (!lan.ipv6.is_empty()).then_some(lan.index);
+    hostname: serial,
+    ip: lan.ipv4.octets().into(),
+    ipv6: &lan
+        .ipv6
+        .iter()
+        .map(|ip| ip.octets().into())
+        .collect::<Vec<_>>(),
+};
+
+let ipv6_interface = (!lan.ipv6.is_empty()).then_some(lan.index);
     let mut mdns = BuiltinMdns::new();
     let responder = pin!(mdns.run(
         &socket,
