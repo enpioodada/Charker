@@ -69,8 +69,13 @@ async fn advertise<C: Crypto>(
     serial: &str,
     up: &mut dyn FnMut(),
 ) -> Result<(), String> {
-    let lan = Lan::pick()?;
-    let socket = mdns_socket(&lan).map_err(|e| format!("UDP 5353 on {}: {e}", lan.name))?;
+    let mut lan = Lan::pick()?;
+
+// Windows: disable IPv6 mDNS
+    lan.ipv6.clear();
+
+    let socket = mdns_socket(&lan)
+    .map_err(|e| format!("UDP 5353 on {}: {e}", lan.name))?;
     let socket = async_io::Async::new(socket).map_err(|e| e.to_string())?;
     info!(
         "mDNS on {} (#{}) {} {:?}",
@@ -80,23 +85,22 @@ async fn advertise<C: Crypto>(
     let host = Host {
     hostname: serial,
     ip: lan.ipv4.octets().into(),
-    ipv6: &lan
-        .ipv6
-        .iter()
-        .map(|ip| ip.octets().into())
-        .collect::<Vec<_>>(),
+    ipv6: &[],
 };
 
-let ipv6_interface = (!lan.ipv6.is_empty()).then_some(lan.index);
-    let mut mdns = BuiltinMdns::new();
-    let responder = pin!(mdns.run(
-        &socket,
-        &socket,
-        &host,
-        Some(lan.ipv4.octets().into()),
-        ipv6_interface,
-        matter,
-        crypto,
+// Windows: disable IPv6 mDNS
+     let ipv6_interface = None;
+
+     let mut mdns = BuiltinMdns::new();
+
+     let responder = pin!(mdns.run(
+     &socket,
+     &socket,
+     &host,
+     Some(lan.ipv4.octets().into()),
+     ipv6_interface,
+     matter,
+     crypto,
     ));
     let moved = pin!(async {
         loop {
